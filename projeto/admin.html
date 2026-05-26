@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>Ferox · Admin Command Center</title>
+<meta name="theme-color" content="#00d68f"/>
+<link rel="icon" type="image/svg+xml" href="/favicon.svg"/>
+<link rel="icon" type="image/x-icon" href="/favicon.ico"/>
+<link rel="apple-touch-icon" href="/favicon.svg"/>
+<meta name="robots" content="noindex"/>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Inter+Tight:wght@500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet"/>
+<link rel="stylesheet" href="styles/tokens.css"/>
+<link rel="stylesheet" href="styles/admin.css"/>
+<style>
+  html, body, #root { height: 100%; margin: 0; }
+  body { background: var(--np-bg); }
+  :root { color-scheme: dark; }
+</style>
+</head>
+<body>
+<div id="root"></div>
+
+<script src="https://unpkg.com/react@18.3.1/umd/react.production.min.js" crossorigin="anonymous"></script>
+<script src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.production.min.js" crossorigin="anonymous"></script>
+<script src="https://unpkg.com/@babel/standalone@7.29.0/babel.min.js" integrity="sha384-m08KidiNqLdpJqLq95G/LEi8Qvjl/xUYll3QILypMoQ65QorJ9Lvtp2RXYGBFj1y" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+<script type="text/babel" src="components/supabase-client.jsx"></script>
+<script src="services/admin-service.js"></script>
+
+<script type="text/babel" src="components/admin/admin-icons.jsx"></script>
+<script type="text/babel" src="components/admin/admin-utils.jsx"></script>
+<script type="text/babel" src="components/admin/admin-shell.jsx"></script>
+<script type="text/babel" src="components/admin/admin-dashboard.jsx"></script>
+<script type="text/babel" src="components/admin/admin-users.jsx"></script>
+<script type="text/babel" src="components/admin/admin-financial.jsx"></script>
+<script type="text/babel" src="components/admin/admin-pages.jsx"></script>
+
+<script type="text/babel" data-presets="react">
+const { useState: rS, useEffect: rE } = React;
+
+function AdminApp() {
+  const [session, setSession] = rS(null);
+  const [profile, setProfile] = rS(null);
+  const [loading, setLoading] = rS(true);
+  const [authError, setAuthError] = rS(null);
+  const [active, setActive] = rS(() => localStorage.getItem("nx_admin_route") || "dashboard");
+  const [collapsed, setCollapsed] = rS(localStorage.getItem("nx_admin_collapsed") === "1");
+  const [paletteOpen, setPaletteOpen] = rS(false);
+
+  rE(() => { localStorage.setItem("nx_admin_route", active); }, [active]);
+  rE(() => { localStorage.setItem("nx_admin_collapsed", collapsed ? "1" : "0"); }, [collapsed]);
+
+  // Cmd+K palette
+  rE(() => {
+    const onKey = (e) => {
+      if ((e.metaKey || e.ctrlKey) && e.key === "k") { e.preventDefault(); setPaletteOpen(v => !v); }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
+  // Init session
+  rE(() => {
+    let unsub;
+    (async () => {
+      const s = await window.NX.getSession();
+      await applySession(s);
+      setLoading(false);
+      unsub = window.NX.onAuthChange(async (ns) => { await applySession(ns); });
+    })();
+    return () => unsub && unsub();
+  }, []);
+
+  async function applySession(s) {
+    setSession(s);
+    if (!s) { setProfile(null); return; }
+    const p = await window.NX.fetchProfile(s.user.id);
+    if (!p || !["admin","super_admin"].includes(p.role)) {
+      await window.NX.signOut();
+      setSession(null); setProfile(null);
+      setAuthError("Acesso negado. Esta conta não tem privilégios administrativos.");
+      return;
+    }
+    window.NX_SESSION = s;
+    window.NX_PROFILE = p;
+    setProfile(p);
+    setAuthError(null);
+  }
+
+  const logout = async () => { await window.NX.signOut(); setSession(null); setProfile(null); };
+
+  if (loading) {
+    return (
+      <div className="np-login-bg">
+        <div style={{ color: "var(--np-text-mute)", fontSize: 13 }}>Carregando…</div>
+      </div>
+    );
+  }
+
+  if (!session || !profile) {
+    return <AdminLogin error={authError} onSuccess={applySession} setError={setAuthError}/>;
+  }
+
+  const handleNav = (id) => {
+    if (id.startsWith("act:")) {
+      if (id === "act:refresh") window.location.reload();
+      return;
+    }
+    setActive(id);
+  };
+
+  return (
+    <div className={"np-root" + (collapsed ? " collapsed" : "")}>
+      <window.AdminSidebar
+        active={active}
+        onNav={setActive}
+        collapsed={collapsed}
+        onToggleCollapse={() => setCollapsed(v => !v)}
+      />
+      <window.AdminTopbar
+        profile={profile}
+        onOpenPalette={() => setPaletteOpen(true)}
+        onLogout={logout}
+      />
+      <main className="np-main">
+        {active === "dashboard"   && <window.AdminDashboard profile={profile} onNav={setActive}/>}
+        {active === "users"       && <window.AdminUsers onNav={setActive}/>}
+        {active === "operations"  && <window.AdminOperations/>}
+        {active === "ai"          && <window.AdminAI/>}
+        {active === "crm"         && <window.AdminCRM/>}
+        {active === "kyc"         && <window.AdminKYC/>}
+        {active === "tickets"     && <window.AdminTickets/>}
+        {active === "financial"   && <window.AdminFinancial onNav={setActive}/>}
+        {active === "deposits"    && <window.AdminTxManager kind="deposits"/>}
+        {active === "withdrawals" && <window.AdminTxManager kind="withdrawals"/>}
+        {active === "risk"        && <window.AdminRisk/>}
+        {active === "affiliates"  && <window.AdminAffiliates/>}
+        {active === "marketing"   && <window.AdminMarketing/>}
+        {active === "notifs"      && <window.AdminNotifs/>}
+        {active === "compliance"  && <window.AdminCompliance/>}
+        {active === "security"    && <window.AdminSecurity/>}
+        {active === "logs"        && <window.AdminLogs/>}
+        {active === "api"         && <window.AdminAPI/>}
+        {active === "settings"    && <window.AdminSettings/>}
+      </main>
+      <window.AdminPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} onNav={handleNav}/>
+    </div>
+  );
+}
+
+/* ===================== LOGIN ===================== */
+function AdminLogin({ error, setError, onSuccess }) {
+  const [email, setEmail] = rS("");
+  const [pwd, setPwd] = rS("");
+  const [busy, setBusy] = rS(false);
+  const submit = async (e) => {
+    e.preventDefault();
+    if (busy) return;
+    setBusy(true); setError(null);
+    try {
+      const { session } = await window.NX.signInEmail({ email, password: pwd });
+      await onSuccess(session);
+    } catch (ex) {
+      setError(ex?.message || "Erro ao entrar");
+    }
+    setBusy(false);
+  };
+  return (
+    <div className="np-login-bg">
+      <div className="np-login-grid"></div>
+      <div className="np-login-card">
+        <div className="np-login-head">
+          <div className="np-login-tag">{AI.lock({ w: 11, h: 11 })} Portal restrito</div>
+          <div style={{ display: "flex", gap: 10, justifyContent: "center", alignItems: "center", marginBottom: 4 }}>
+            <div className="np-logo-mark" style={{ width: 36, height: 36 }}></div>
+            <div style={{ textAlign: "left" }}>
+              <div style={{ fontFamily: "var(--np-font-display)", fontSize: 15, fontWeight: 700, letterSpacing: "-0.01em" }}>FEROX</div>
+              <div style={{ fontSize: 10, color: "var(--np-green)", letterSpacing: "0.16em", fontWeight: 600 }}>ADMIN</div>
+            </div>
+          </div>
+          <h1>Command Center</h1>
+          <p>Acesso restrito a perfis com privilégios administrativos.</p>
+        </div>
+        <form onSubmit={submit}>
+          <div style={{ marginBottom: 14 }}>
+            <label className="np-label">Email corporativo</label>
+            <input className="np-input" type="email" value={email} onChange={e=>setEmail(e.target.value)}
+                   placeholder="admin@empresa.com" autoComplete="email" required style={{ height: 44 }}/>
+          </div>
+          <div style={{ marginBottom: 16 }}>
+            <label className="np-label">Senha</label>
+            <input className="np-input" type="password" value={pwd} onChange={e=>setPwd(e.target.value)}
+                   placeholder="••••••••" autoComplete="current-password" required style={{ height: 44 }}/>
+          </div>
+          {error && (
+            <div style={{ padding: 11, marginBottom: 14, background: "var(--np-red-soft)",
+                          border: "1px solid rgba(255,77,109,0.2)",
+                          color: "var(--np-red)", borderRadius: 8, fontSize: 12.5 }}>
+              {error}
+            </div>
+          )}
+          <button type="submit" className="np-btn np-btn-primary"
+                  style={{ width: "100%", height: 46, fontSize: 14 }}
+                  disabled={busy || !email || !pwd}>
+            {busy ? "Autenticando…" : "Entrar no Command Center"}
+          </button>
+        </form>
+        <div style={{ marginTop: 22, padding: 12, background: "rgba(255,255,255,0.025)",
+                      border: "1px solid var(--np-border)", borderRadius: 8,
+                      fontSize: 11.5, color: "var(--np-text-mute)", lineHeight: 1.5,
+                      display: "flex", gap: 10 }}>
+          <span style={{ color: "var(--np-green)" }}>{AI.security({ w: 14, h: 14 })}</span>
+          <span>Cada acesso é registrado em log de auditoria. Apenas <strong style={{color:"var(--np-text)"}}>admin</strong> ou <strong style={{color:"var(--np-text)"}}>super_admin</strong> podem entrar.</span>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById("root")).render(<AdminApp/>);
+</script>
+</body>
+</html>

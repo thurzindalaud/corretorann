@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>Ferox — A nova era do trading</title>
+<meta name="description" content="Ferox é a plataforma de trading premium para forex, cripto e commodities. Execução em 38ms, payouts de até 95% e saques em minutos."/>
+<meta name="theme-color" content="#00d68f"/>
+
+<link rel="icon" type="image/svg+xml" href="/favicon.svg"/>
+<link rel="icon" type="image/x-icon" href="/favicon.ico"/>
+<link rel="apple-touch-icon" href="/favicon.svg"/>
+
+<meta property="og:type" content="website"/>
+<meta property="og:site_name" content="Ferox"/>
+<meta property="og:title" content="Ferox — A nova era do trading"/>
+<meta property="og:description" content="Plataforma de trading premium. Execução em 38ms, payouts de até 95% e saques em minutos."/>
+<meta property="og:image" content="/og-image.png"/>
+<meta property="og:image:width" content="1200"/>
+<meta property="og:image:height" content="630"/>
+<meta property="og:locale" content="pt_BR"/>
+
+<meta name="twitter:card" content="summary_large_image"/>
+<meta name="twitter:title" content="Ferox — A nova era do trading"/>
+<meta name="twitter:description" content="Plataforma de trading premium. Execução em 38ms, payouts de até 95% e saques em minutos."/>
+<meta name="twitter:image" content="/og-image.png"/>
+
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Inter+Tight:wght@500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet"/>
+<link rel="stylesheet" href="styles/landing.css"/>
+<style>
+  html, body { margin: 0; padding: 0; background: #050608; }
+  #root { min-height: 100vh; }
+</style>
+</head>
+<body>
+<div id="root"></div>
+
+<!-- Captura ?ref / ?src de afiliado para usar no signup -->
+<script>
+try {
+  var u = new URL(location.href);
+  var r = u.searchParams.get("ref");
+  if (r) localStorage.setItem("nx_ref_code", r);
+  var s = u.searchParams.get("src");
+  if (s) localStorage.setItem("nx_ref_src", s);
+} catch (e) {}
+
+// Opcional: rastrear o clique no momento que cai na landing (não só no signup).
+// Para habilitar, defina window.NX_TRACK_LANDING_CLICKS = true antes de carregar
+// este script, ou descomente o bloco abaixo. Faz 1 request HTTP por visitante.
+//
+// (function trackLandingClick() {
+//   try {
+//     var code = localStorage.getItem("nx_ref_code");
+//     if (!code) return;
+//     var url = "https://dozvuqjpbtprkfzkvslr.supabase.co/rest/v1/rpc/track_click";
+//     var anon = "sb_publishable_6fxo7P1hg2Or2TAtV7t0eA_rb6T6tI7";
+//     var src = localStorage.getItem("nx_ref_src") || "landing";
+//     fetch(url, {
+//       method: "POST",
+//       headers: { "Content-Type": "application/json", apikey: anon, Authorization: "Bearer " + anon },
+//       body: JSON.stringify({ p_code: code, p_source: src, p_geo: null }),
+//       keepalive: true,
+//     }).catch(function(){});
+//   } catch (e) {}
+// })();
+</script>
+
+<script src="https://unpkg.com/react@18.3.1/umd/react.production.min.js" crossorigin="anonymous"></script>
+<script src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.production.min.js" crossorigin="anonymous"></script>
+<script src="https://unpkg.com/@babel/standalone@7.29.0/babel.min.js" integrity="sha384-m08KidiNqLdpJqLq95G/LEi8Qvjl/xUYll3QILypMoQ65QorJ9Lvtp2RXYGBFj1y" crossorigin="anonymous"></script>
+
+<script type="text/babel" src="components/landing.jsx"></script>
+
+<script type="text/babel" data-presets="react">
+ReactDOM.createRoot(document.getElementById("root")).render(<window.FeroxLanding/>);
+</script>
+</body>
+</html>

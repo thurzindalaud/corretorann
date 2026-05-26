@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>Ferox — Entrar / Criar conta</title>
+<meta name="theme-color" content="#00d68f"/>
+<link rel="icon" type="image/svg+xml" href="/favicon.svg"/>
+<link rel="icon" type="image/x-icon" href="/favicon.ico"/>
+<link rel="apple-touch-icon" href="/favicon.svg"/>
+<meta name="robots" content="noindex"/>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Inter+Tight:wght@500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet"/>
+<link rel="stylesheet" href="styles/player.css"/>
+<style>
+  html, body { margin: 0; padding: 0; background: #050608; }
+  #root { min-height: 100vh; display: flex; flex-direction: column; }
+</style>
+</head>
+<body>
+<div id="root"></div>
+
+<script src="https://unpkg.com/react@18.3.1/umd/react.production.min.js" crossorigin="anonymous"></script>
+<script src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.production.min.js" crossorigin="anonymous"></script>
+<script src="https://unpkg.com/@babel/standalone@7.29.0/babel.min.js" integrity="sha384-m08KidiNqLdpJqLq95G/LEi8Qvjl/xUYll3QILypMoQ65QorJ9Lvtp2RXYGBFj1y" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+<script type="text/babel" src="components/supabase-client.jsx"></script>
+<script type="text/babel" src="components/player-auth.jsx"></script>
+<script type="text/babel" src="components/player-onboarding.jsx"></script>
+
+<script type="text/babel" data-presets="react">
+const { useState, useEffect } = React;
+
+function PlayApp() {
+  // mode: which auth screen ('login' | 'register' | 'forgot')
+  const [mode, setMode] = useState(() => localStorage.getItem("nx_player_mode") || "login");
+  const [session, setSession] = useState(null);
+  const [profile, setProfile] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [showOnb, setShowOnb] = useState(false);
+
+  // Init
+  useEffect(() => {
+    let unsub;
+    (async () => {
+      const s = await window.NX.getSession();
+      await applySession(s);
+      setLoading(false);
+      unsub = window.NX.onAuthChange(async (ns) => { await applySession(ns); });
+    })();
+    return () => unsub && unsub();
+  }, []);
+
+  async function applySession(s) {
+    setSession(s);
+    if (!s) { setProfile(null); setShowOnb(false); return; }
+    const p = await window.NX.fetchProfile(s.user.id);
+    setProfile(p);
+    // Show onboarding if not yet done
+    const done = localStorage.getItem("nx_onb_done") === "true";
+    if (!done) setShowOnb(true);
+    else {
+      // Already onboarded — straight to trader room
+      localStorage.setItem("nx.route", "traderoom");
+      window.location.href = "Ferox.html";
+    }
+  }
+
+  const onAuthSuccess = async (sess) => {
+    await applySession(sess);
+  };
+
+  if (loading) {
+    return (
+      <div style={{ flex: 1, display: "grid", placeItems: "center" }}>
+        <div className="pl-loader"></div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="pl-root">
+      <div className="pl-amb"></div>
+      <div className="pl-grid"></div>
+
+      <header className="pl-topbar">
+        <a href="index.html" className="pl-logo">
+          <span className="pl-logo-mark"></span> FEROX
+        </a>
+        <a href="index.html" className="pl-topbar-back">← Voltar para o site</a>
+      </header>
+
+      <main className="pl-main">
+        {!session ? (
+          mode === "register"
+            ? <window.PlayerRegister onSuccess={onAuthSuccess} onGoLogin={()=>setMode("login")}/>
+            : mode === "forgot"
+              ? <window.PlayerForgot onGoLogin={()=>setMode("login")}/>
+              : <window.PlayerLogin onSuccess={onAuthSuccess}
+                                     onGoRegister={()=>setMode("register")}
+                                     onGoForgot={()=>setMode("forgot")}/>
+        ) : showOnb ? (
+          <window.OnboardingWizard profile={profile} session={session}
+                                    onComplete={()=>{}}/>
+        ) : (
+          <div style={{ color: "var(--pl-text-muted)" }}>Redirecionando…</div>
+        )}
+      </main>
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById("root")).render(<PlayApp/>);
+</script>
+</body>
+</html>

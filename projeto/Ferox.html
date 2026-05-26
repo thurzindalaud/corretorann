@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>Ferox — Plataforma</title>
+<meta name="theme-color" content="#00d68f"/>
+<link rel="icon" type="image/svg+xml" href="/favicon.svg"/>
+<link rel="icon" type="image/x-icon" href="/favicon.ico"/>
+<link rel="apple-touch-icon" href="/favicon.svg"/>
+<meta name="robots" content="noindex"/>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Inter+Tight:wght@500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet"/>
+<link rel="stylesheet" href="styles/tokens.css"/>
+<link rel="stylesheet" href="styles/player.css"/>
+<link rel="stylesheet" href="styles/affiliate.css"/>
+<style>
+  html, body, #root { height: 100%; }
+</style>
+</head>
+<body>
+<div id="root"></div>
+
+<script src="https://unpkg.com/react@18.3.1/umd/react.production.min.js" crossorigin="anonymous"></script>
+<script src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.production.min.js" crossorigin="anonymous"></script>
+<script src="https://unpkg.com/@babel/standalone@7.29.0/babel.min.js" integrity="sha384-m08KidiNqLdpJqLq95G/LEi8Qvjl/xUYll3QILypMoQ65QorJ9Lvtp2RXYGBFj1y" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="services/market-data.js"></script>
+<script src="services/asset-manager.js"></script>
+<script src="services/trades-service.js"></script>
+<script src="services/affiliate-service.js"></script>
+<script src="services/admin-service.js"></script>
+
+<script type="text/babel" src="components/supabase-client.jsx"></script>
+<script type="text/babel" src="components/icons.jsx"></script>
+<script type="text/babel" src="components/asset-icons.jsx"></script>
+<script type="text/babel" src="components/asset-data.jsx"></script>
+<script type="text/babel" src="components/auth.jsx"></script>
+<script type="text/babel" src="components/mock-data.jsx"></script>
+<script type="text/babel" src="components/affiliate-shell.jsx"></script>
+<script type="text/babel" src="components/affiliate-sections.jsx"></script>
+<script type="text/babel" src="components/support-widget.jsx"></script>
+<script type="text/babel" src="components/trader-advanced.jsx"></script>
+<script type="text/babel" src="components/chart-tools.jsx"></script>
+<script type="text/babel" src="components/trader-room.jsx"></script>
+<script type="text/babel" src="components/trader-extras.jsx"></script>
+<script type="text/babel" src="components/admin-panel.jsx"></script>
+
+<script type="text/babel" data-presets="react">
+function App() {
+  const [route, setRoute] = React.useState(() => localStorage.getItem("nx.route") || "login");
+  const [session, setSession] = React.useState(null);
+  const [profile, setProfile] = React.useState(null);
+  const [loading, setLoading] = React.useState(true);
+
+  React.useEffect(() => { localStorage.setItem("nx.route", route); }, [route]);
+
+  // Capture ?ref= on any page load + persist for signup
+  React.useEffect(() => {
+    try {
+      const url = new URL(window.location.href);
+      const code = url.searchParams.get("ref");
+      if (code) {
+        localStorage.setItem("nx_ref_code", code);
+        // Fire-and-forget click tracking
+        if (window.AffiliateService) window.AffiliateService.trackClick(code, "direct");
+      }
+    } catch (e) {}
+  }, []);
+
+  // Init: check existing session + subscribe to changes
+  React.useEffect(() => {
+    let unsub;
+    (async () => {
+      const s = await window.NX.getSession();
+      setSession(s);
+      if (s) {
+        const p = await window.NX.fetchProfile(s.user.id);
+        setProfile(p);
+        // Attach pending referral code (set when user clicked a /?ref= link before signup)
+        const refCode = localStorage.getItem("nx_ref_code");
+        if (refCode && window.AffiliateService) {
+          window.AffiliateService.attachReferralCode(refCode).then(() => localStorage.removeItem("nx_ref_code"));
+        }
+        if (["login","register","forgot"].includes(route)) setRoute("stats.general");
+      }
+      setLoading(false);
+      unsub = window.NX.onAuthChange(async (newSess) => {
+        setSession(newSess);
+        if (newSess) {
+          const p = await window.NX.fetchProfile(newSess.user.id);
+          setProfile(p);
+        } else {
+          setProfile(null);
+        }
+      });
+    })();
+    return () => { if (unsub) unsub(); };
+  }, []);
+
+  // Make session/profile available to all components via window
+  React.useEffect(() => { window.NX_SESSION = session; window.NX_PROFILE = profile; }, [session, profile]);
+
+  const goLogin = async () => { await window.NX.signOut(); setRoute("login"); };
+  const goRegister = () => setRoute("register");
+  const goForgot = () => setRoute("forgot");
+  const goAffiliate = () => setRoute("stats.general");
+  const goTrader = () => setRoute("traderoom");
+  const goAdmin = () => setRoute("admin");
+
+  if (loading) return (
+    <div style={{ minHeight: "100vh", display: "grid", placeItems: "center", background: "var(--bg-soft)" }}>
+      <div style={{ color: "var(--text-muted)" }}>Carregando…</div>
+    </div>
+  );
+
+  const A = window.AuthScreens;
+  if (!session) {
+    if (route === "register") return <A.RegisterScreen onRegister={goAffiliate} onGoLogin={goLogin}/>;
+    if (route === "forgot") return <A.ForgotScreen onGoLogin={goLogin}/>;
+    return <A.LoginScreen onLogin={goAffiliate} onGoRegister={goRegister} onGoForgot={goForgot}/>;
+  }
+
+  // Authenticated routes
+  if (route === "traderoom") return (<><window.TraderRoom onExitToAffiliate={goAffiliate}/><window.SupportWidget/></>);
+  if (route === "admin" && profile?.role && ["admin","super_admin"].includes(profile.role))
+    return <window.AdminPanel onExit={goAffiliate}/>;
+
+  return <AffiliateLayout active={route} onNav={setRoute} onLogout={goLogin} onTrader={goTrader} onAdmin={goAdmin} profile={profile}/>;
+}
+
+function AffiliateLayout({ active, onNav, onLogout, onTrader, onAdmin, profile }) {
+  React.useEffect(() => {
+    const h = () => onLogout();
+    window.addEventListener("nx-logout", h);
+    const r = () => onNav("ranking");
+    window.addEventListener("nx-go-ranking", r);
+    return () => { window.removeEventListener("nx-logout", h); window.removeEventListener("nx-go-ranking", r); };
+  }, [onLogout, onNav]);
+  const handleNav = (id) => {
+    if (id === "traderoom") return onTrader();
+    if (id === "admin") return onAdmin();
+    onNav(id);
+  };
+  return (
+    <div className="aff-root" style={{ display: "flex", minHeight: "100vh" }}
+         data-screen-label={active}>
+      <window.AffSidebar active={active} onNav={handleNav} onLogout={onLogout} profile={profile}/>
+      <div style={{ flex: 1, display: "flex", flexDirection: "column", minWidth: 0 }}>
+        <window.AffTopbar onNav={handleNav} profile={profile}/>
+        <main style={{ flex: 1 }}>
+          {active === "stats.general" && <window.StatsGeneral profile={profile}/>}
+          {active === "stats.users" && <window.AffSections.StatsByUsers profile={profile}/>}
+          {active === "ranking" && <window.AffSections.Ranking profile={profile}/>}
+          {active === "offers" && <window.AffSections.Offers profile={profile}/>}
+          {active === "payments" && <window.AffSections.Payments profile={profile}/>}
+          {active === "subaff" && <window.AffSections.SubAffiliates profile={profile}/>}
+          {(active === "postbacks" || active.startsWith("postbacks.")) && <window.AffSections.Postbacks profile={profile}/>}
+          {(active === "settings" || active.startsWith("settings.")) && <window.AffSections.Settings subView={active.split(".")[1]} profile={profile}/>}
+        </main>
+      </div>
+      <window.SupportWidget/>
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById("root")).render(<App/>);
+</script>
+</body>
+</html>

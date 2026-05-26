@@ -1,0 +1,15 @@
+User-agent: *
+Allow: /$
+Allow: /index.html
+Allow: /og-image.png
+Allow: /favicon.svg
+Allow: /favicon.ico
+Disallow: /admin
+Disallow: /admin.html
+Disallow: /play
+Disallow: /play.html
+Disallow: /app
+Disallow: /Ferox.html
+Disallow: /components/
+Disallow: /services/
+Disallow: /supabase/
